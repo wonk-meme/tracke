@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolanaWhaleScope - تتبع العملات الترندنغ والمتداولين الأفضل</title>
+    <meta name="description" content="أداة احترافية لتتبع العملات الترندنغ والمتداولين الأذكياء في شبكة سولانا من DexScreener">
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-bg: #0a0a0f;
+            --secondary-bg: #1a1a2e;
+            --neon-green: #00ff88;
+            --neon-blue: #00d4ff;
+            --neon-purple: #b84aff;
+            --neon-orange: #ff6b35;
+            --text-primary: #ffffff;
+            --text-secondary: #e0e0e0;
+            --text-muted: #a0a0a0;
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: var(--primary-bg);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* خلفية متحركة للبلوك تشين */
+        .blockchain-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            opacity: 0.1;
+        }
+
+        .blockchain-bg::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 20%, var(--neon-blue) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, var(--neon-purple) 0%, transparent 50%),
+                radial-gradient(circle at 40% 70%, var(--neon-green) 0%, transparent 50%);
+            animation: gradientShift 8s ease-in-out infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.1) rotate(180deg); }
+        }
+
+        /* Particles خلفية */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: var(--neon-blue);
+            border-radius: 50%;
+            animation: float 6s linear infinite;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(100vh) translateX(0px);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100px) translateX(100px);
+                opacity: 0;
+            }
+        }
+
+        /* Header */
+        header {
+            position: sticky;
+            top: 0;
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(0, 255, 136, 0.3);
+            padding: 1rem 0;
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-family: 'Orbitron', monospace;
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: var(--neon-green);
+            text-shadow: 0 0 20px var(--neon-green);
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--neon-blue);
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--neon-blue);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover::after, .nav-links a.active::after {
+            width: 100%;
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Hero Section */
+        .hero {
+            text-align: center;
+            padding: 4rem 0;
+            margin-bottom: 3rem;
+        }
+
+        .hero h1 {
+            font-family: 'Orbitron', monospace;
+            font-size: 3.5rem;
+            font-weight: 900;
+            margin-bottom: 1rem;
+            background: linear-gradient(45deg, var(--neon-green), var(--neon-blue), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: textGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes textGlow {
+            from { filter: drop-shadow(0 0 20px var(--neon-green)); }
+            to { filter: drop-shadow(0 0 30px var(--neon-blue)); }
+        }
+
+        .hero p {
+            font-size: 1.3rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* Controls Section */
+        .controls-section {
+            background: rgba(26, 26, 46, 0.6);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .control-group label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .control-input {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 212, 255, 0.5);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .control-input:focus {
+            outline: none;
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+        }
+
+        .control-input option {
+            background: var(--secondary-bg);
+            color: var(--text-primary);
+        }
+
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .stat-card {
+            background: rgba(26, 26, 46, 0.8);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .stat-card:hover::before {
+            left: 100%;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 255, 136, 0.2);
+        }
+
+        .stat-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: var(--neon-green);
+            text-shadow: 0 0 20px var(--neon-green);
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', monospace;
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--neon-blue);
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        .stat-label {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        /* Main Content Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        /* Content Sections */
+        .content-section {
+            background: rgba(26, 26, 46, 0.8);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 15px;
+            padding: 2rem;
+        }
+
+        .chart-container {
+            background: rgba(26, 26, 46, 0.8);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .section-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 1.5rem;
+            color: var(--neon-blue);
+            margin-bottom: 1.5rem;
+            text-shadow: 0 0 10px var(--neon-blue);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .section-subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-right: auto;
+        }
+
+        .content-list {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .whale-item, .token-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .whale-item:hover {
+            background: rgba(0, 255, 136, 0.1);
+            transform: translateX(5px);
+        }
+
+        .token-item:hover {
+            background: rgba(184, 74, 255, 0.1);
+            transform: translateX(5px);
+        }
+
+        .whale-address, .token-name {
+            font-family: 'Orbitron', monospace;
+            font-size: 0.9rem;
+            color: var(--neon-green);
+            font-weight: 700;
+        }
+
+        .whale-profit, .token-change {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .profit-positive {
+            color: var(--neon-green);
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        .profit-negative {
+            color: var(--neon-orange);
+            text-shadow: 0 0 10px var(--neon-orange);
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0, 255, 136, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--neon-green);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            color: var(--neon-orange);
+            text-align: center;
+            padding: 2rem;
+            font-size: 1.1rem;
+        }
+
+        /* Status Indicator */
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-left: 10px;
+        }
+
+        .status-live {
+            background: var(--neon-green);
+            box-shadow: 0 0 10px var(--neon-green);
+            animation: pulse 2s infinite;
+        }
+
+        .status-error {
+            background: var(--neon-orange);
+            box-shadow: 0 0 10px var(--neon-orange);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        /* Buttons */
+        .btn {
+            background: var(--neon-green);
+            color: var(--primary-bg);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover {
+            background: var(--neon-blue);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Badges */
+        .trend-badge {
+            background: rgba(0, 212, 255, 0.2);
+            color: var(--neon-blue);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            border: 1px solid var(--neon-blue);
+        }
+
+        .risk-badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .risk-منخفض {
+            background: rgba(0, 255, 136, 0.2);
+            color: var(--neon-green);
+            border: 1px solid var(--neon-green);
+        }
+
+        .risk-متوسط {
+            background: rgba(0, 212, 255, 0.2);
+            color: var(--neon-blue);
+            border: 1px solid var(--neon-blue);
+        }
+
+        .risk-عالي {
+            background: rgba(255, 107, 53, 0.2);
+            color: var(--neon-orange);
+            border: 1px solid var(--neon-orange);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+            
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-links {
+                display: none;
+            }
+            
+            .container {
+                padding: 1rem;
+            }
+
+            .stat-card {
+                padding: 1.5rem;
+            }
+
+            .stat-value {
+                font-size: 2rem;
+            }
+
+            .controls-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .control-group {
+                width: 100%;
+            }
+        }
+
+        /* Custom Scrollbar */
+        .content-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .content-list::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 3px;
+        }
+
+        .content-list::-webkit-scrollbar-thumb {
+            background: var(--neon-blue);
+            border-radius: 3px;
+        }
+
+        .content-list::-webkit-scrollbar-thumb:hover {
+            background: var(--neon-green);
+        }
+    </style>
+</head>
+<body>
+    <!-- Blockchain Background -->
+    <div class="blockchain-bg"></div>
+    
+    <!-- Particles -->
+    <div class="particles" id="particles"></div>
+
+    <!-- Header -->
+    <header>
+        <div class="nav-container">
+            <div class="logo">
+                <i class="fas fa-chart-line"></i> SolanaWhaleScope
+                <span class="status-indicator status-live" id="statusIndicator"></span>
+            </div>
+            <nav>
+                <ul class="nav-links">
+                    <li><a href="#dashboard" class="active"><i class="fas fa-tachometer-alt"></i> لوحة التحكم</a></li>
+                    <li><a href="#whales"><i class="fas fa-trophy"></i> المتداولين الأفضل</a></li>
+                    <li><a href="#trending"><i class="fas fa-fire"></i> الترندنغ</a></li>
+                    <li><a href="#alerts"><i class="fas fa-bell"></i> التنبيهات</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Hero Section -->
+        <section class="hero">
+            <h1>تتبع العملات الترندنغ</h1>
+            <p>اكتشف أحدث العملات الترندنغ والمتداولين الأذكياء في شبكة سولانا من DexScreener مباشرة</p>
+        </section>
+
+        <!-- Controls Section -->
+        <div class="controls-section">
+            <div class="control-group">
+                <label for="tokenSearch">🔍 البحث في العملات</label>
+                <input type="text" id="tokenSearch" class="control-input" placeholder="ابحث عن رمز أو اسم العملة...">
+            </div>
+            
+            <div class="control-group">
+                <label for="sortTrending">📊 ترتيب حسب</label>
+                <select id="sortTrending" class="control-input">
+                    <option value="trending">نقاط الترندنغ</option>
+                    <option value="change24h">التغيير 24ساعة</option>
+                    <option value="volume">الحجم</option>
+                    <option value="age">العمر</option>
+                    <option value="risk">مستوى الخطر</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="riskFilter">⚠️ فلتر الخطر</label>
+                <select id="riskFilter" class="control-input">
+                    <option value="all">جميع المستويات</option>
+                    <option value="منخفض">منخفض الخطر</option>
+                    <option value="متوسط">متوسط الخطر</option>
+                    <option value="عالي">عالي الخطر</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>&nbsp;</label>
+                <button id="refreshBtn" class="btn">
+                    <i class="fas fa-sync-alt"></i> تحديث البيانات
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fab fa-solana"></i></div>
+                <div class="stat-value" id="solPrice">$<span class="loading"></span></div>
+                <div class="stat-label">سعر سولانا</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-fire"></i></div>
+                <div class="stat-value" id="tokenCount"><span class="loading"></span></div>
+                <div class="stat-label">العملات الترندنغ</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+                <div class="stat-value" id="volumeToday">$<span class="loading"></span></div>
+                <div class="stat-label">إجمالي الحجم</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-arrow-trend-up"></i></div>
+                <div class="stat-value" id="gainersCount"><span class="loading"></span></div>
+                <div class="stat-label">الرابحة اليوم</div>
+            </div>
+        </div>
+
+        <!-- Chart Container -->
+        <div class="chart-container">
+            <h2 class="section-title">
+                <span>
+                    <i class="fas fa-chart-area"></i> 
+                    أداء العملات الترندنغ
+                </span>
+                <small class="section-subtitle">
+                    آخر تحديث: <span id="lastUpdate">جاري التحميل...</span>
+                </small>
+            </h2>
+            <canvas id="marketChart" height="100"></canvas>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Top Traders Section -->
+            <div class="content-section">
+                <h2 class="section-title">
+                    <span>
+                        <i class="fas fa-trophy"></i> المتداولين الأفضل
+                    </span>
+                    <small class="section-subtitle">
+                        أفضل المتداولين على العملات الترندنغ
+                    </small>
+                </h2>
+                <div class="content-list" id="gainersList">
+                    <div class="whale-item">
+                        <div>
+                            <div class="whale-address">جاري تحميل بيانات المتداولين...</div>
+                            <small class="text-muted">من DexScreener</small>
+                        </div>
+                        <div class="whale-profit">
+                            <span class="loading"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Launches Section -->
+            <div class="content-section">
+                <h2 class="section-title">
+                    <span>
+                        <i class="fas fa-rocket"></i> إطلاقات حديثة
+                    </span>
+                    <small class="section-subtitle">
+                        العملات الجديدة الترندنغ
+                    </small>
+                </h2>
+                <div class="content-list" id="recentList">
+                    <div class="token-item">
+                        <div>
+                            <div class="token-name">جاري التحميل...</div>
+                            <small class="text-muted">العمر: <span class="loading"></span></small>
+                        </div>
+                        <div class="token-change">
+                            <span class="loading"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- All Trending Tokens -->
+        <div class="content-section">
+            <h2 class="section-title">
+                <span>
+                    <i class="fas fa-list"></i> جميع العملات الترندنغ
+                </span>
+                <small class="section-subtitle">
+                    العملات الترندنغ في آخر 24 ساعة من DexScreener
+                </small>
+            </h2>
+            <div class="content-list" id="allTokensList">
+                <div class="error-message">
+                    <i class="fas fa-spinner fa-spin"></i> جاري تحميل العملات الترندنغ من DexScreener...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="api.js"></script>
+    <script src="main.js"></script>
+
+    <script>
+        // Initialize particles
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            const particleCount = 50;
+
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 6 + 's';
+                particle.style.animationDuration = (Math.random() * 3 + 3) + 's';
+                
+                // Random colors
+                const colors = ['#00ff88', '#00d4ff', '#b84aff', '#ff6b35'];
+                particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+                
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // Initialize on DOM ready
+        document.addEventListener('DOMContentLoaded', function() {
+            createParticles();
+            console.log('🎉 SolanaWhaleScope تم تحميل الصفحة بنجاح');
+        });
+
+        // Add some interactive features
+        document.addEventListener('keydown', function(e) {
+            // Quick search with '/' key
+            if (e.key === '/' && !e.ctrlKey && !e.altKey) {
+                e.preventDefault();
+                const searchInput = document.getElementById('tokenSearch');
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            }
+            
+            // Export data with Ctrl+E
+            if (e.ctrlKey && e.key === 'e') {
+                e.preventDefault();
+                if (typeof window.exportData === 'function') {
+                    window.exportData();
+                }
+            }
+        });
+
+        // Add tooltip for keyboard shortcuts
+        setTimeout(() => {
+            const helpTooltip = document.createElement('div');
+            helpTooltip.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                left: 20px;
+                background: rgba(26, 26, 46, 0.9);
+                color: var(--text-muted);
+                padding: 10px;
+                border-radius: 8px;
+                font-size: 0.8rem;
+                z-index: 1000;
+                border: 1px solid rgba(0, 212, 255, 0.3);
+                opacity: 0;
+                transition: opacity 0.3s ease;
+            `;
+            
+            helpTooltip.innerHTML = `
+                <div style="margin-bottom: 5px; color: var(--neon-blue);">⌨️ اختصارات المفاتيح:</div>
+                <div>/ - البحث السريع</div>
+                <div>Ctrl+R - تحديث البيانات</div>
+                <div>Ctrl+E - تصدير البيانات</div>
+            `;
+            
+            document.body.appendChild(helpTooltip);
+            
+            // Show tooltip after 3 seconds, hide after 10 seconds
+            setTimeout(() => helpTooltip.style.opacity = '0.7', 3000);
+            setTimeout(() => helpTooltip.style.opacity = '0', 10000);
+        }, 5000);
+    </script>
+</body>
+</html>
+	
